@@ -18,7 +18,11 @@ import com.example.t2app.data.Metric
 import java.text.DecimalFormat
 import java.util.Locale
 
-private val moneyFmt = DecimalFormat("# ###")
+private val moneyFmt = DecimalFormat("#,##0").apply {
+    val symbols = DecimalFormatSymbols(Locale("ru"))
+    symbols.groupingSeparator = ' '
+    decimalFormatSymbols = symbols
+}
 
 fun fmt(v: Double, money: Boolean): String = when {
     money -> moneyFmt.format(v)
