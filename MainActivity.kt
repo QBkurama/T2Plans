@@ -1,11 +1,14 @@
 package com.example.t2app
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Edit
@@ -13,20 +16,83 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.t2app.ui.AppViewModel
 import com.example.t2app.ui.DashboardScreen
 import com.example.t2app.ui.FactScreen
 import com.example.t2app.ui.PlanScreen
+import java.io.File
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Ловим любое падение и сохраняем его текст в файл
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                File(getExternalFilesDir(null), "crash.txt")
+                    .writeText(Log.getStackTraceString(error))
+            } catch (_: Throwable) {
+            }
+            previousHandler?.uncaughtException(thread, error)
+        }
+
         enableEdgeToEdge()
         setContent {
             MaterialTheme {
-                val vm: AppViewModel = viewModel()
-                MainTabs(vm)
+                val crashFile = remember { File(getExternalFilesDir(null), "crash.txt") }
+                var crashText by remember { mutableStateOf<String?>(null) }
+
+                LaunchedEffect(Unit) {
+                    if (crashFile.exists()) {
+                        crashText = crashFile.readText().take(9000)
+                    }
+                }
+
+                if (crashText != null) {
+                    CrashScreen(
+                        text = crashText!!,
+                        onClear = {
+                            crashFile.delete()
+                            crashText = null
+                        }
+                    )
+                } else {
+                    val vm: AppViewModel = viewModel()
+                    MainTabs(vm)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CrashScreen(text: String, onClear: () -> Unit) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(16.dp)) {
+            Text(
+                "Ошибка запуска",
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.error
+            )
+            Spacer(Modifier.height(8.dp))
+            SelectionContainer {
+                Text(
+                    text,
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState()),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = onClear, modifier = Modifier.fillMaxWidth()) {
+                Text("Ошибка показана — открыть приложение")
             }
         }
     }
